@@ -2,6 +2,10 @@
 
 飞牛 **fnOS** 第三方应用。把「在外面访问家里局域网」这件事收进一个页面：一套配置、一个二维码，手机在外面就能像在家一样访问 NAS 和整个内网。
 
+[![Release](https://img.shields.io/badge/release-v2.2.0-black)](https://github.com/Xinghe-0203/nas-lanProxy/releases/tag/v2.2.0)
+
+> 下载：**[lan-proxy-2.2.0.fpk](https://github.com/Xinghe-0203/nas-lanProxy/releases/download/v2.2.0/lan-proxy-2.2.0.fpk)**（未签名，见下方说明）
+
 **自包含**：xray 与 frpc 内核随安装包分发（amd64 / arm64），全新安装的飞牛只需要应用中心里的 `nodejs_v24` 依赖。不会读取、不会改动 NAS 上已有的任何代理软件。
 
 ![总览](docs/screenshots/overview.png)
