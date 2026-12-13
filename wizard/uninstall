@@ -1,0 +1,10 @@
+[
+  {
+    "stepTitle": "卸载 局域网代理",
+    "items": [
+      { "type": "tips", "helpText": "卸载会停用并删除本应用创建的 lanproxy-* 服务单元，撤销策略路由与 IPv6 白名单（不影响其它应用的规则）。" },
+      { "type": "tips", "helpText": "手工部署的 home-lan-* 服务属于你自己的配置，卸载时不会被处理。" },
+      { "type": "switch", "field": "wizard_delete_data", "label": "同时删除应用数据（含节点身份，删除后需重新配置）", "initValue": "false" }
+    ]
+  }
+]

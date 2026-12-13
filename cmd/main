@@ -1,0 +1,280 @@
+#!/bin/bash
+# 局域网代理（lan-proxy）— 应用生命周期管理（start / stop / status / restart）
+#
+# 双进程模型：
+#   agent.js   以 root 运行，监听 ${TRIM_PKGVAR}/agent.sock，提供特权操作
+#              （内核安装、systemd 单元、nftables、策略路由、自检）；
+#   server.js  以应用用户（TRIM_USERNAME）运行，监听 ${TRIM_APPDEST}/app.sock，
+#              通过飞牛统一网关 /app/lan-proxy 提供页面，/api/* 转给 agent。
+#
+# 所有路径均来自飞牛 fnOS 注入的 TRIM_* 环境变量，未设置时回落到 /var/apps 布局。
+
+set -u
+
+APP_NAME="lan-proxy"
+PKG_DEST="${TRIM_APPDEST:-/var/apps/${APP_NAME}/target}"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+PKG_HOME="${TRIM_PKGHOME:-/var/apps/${APP_NAME}/home}"
+SERVER_DIR="${PKG_DEST}/server"
+UI_DIR="${PKG_DEST}/ui"
+APP_SOCKET="${PKG_DEST}/app.sock"
+AGENT_SOCKET="${PKG_VAR}/agent.sock"
+SERVER_PID_FILE="${PKG_VAR}/server.pid"
+AGENT_PID_FILE="${PKG_VAR}/agent.pid"
+LOG_FILE="${PKG_VAR}/info.log"
+TEMP_LOG="${TRIM_TEMP_LOGFILE:-}"
+STOP_MARKER="${PKG_VAR}/intentional-stop"
+
+if [ -r "${PKG_VAR}/settings.env" ]; then
+    # shellcheck disable=SC1091
+    . "${PKG_VAR}/settings.env"
+fi
+ENABLE_VERBOSE="${wizard_enable_verbose:-${ENABLE_VERBOSE:-false}}"
+
+log_msg() {
+    printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "${LOG_FILE}" 2>/dev/null
+}
+
+fail_msg() {
+    log_msg "ERROR: $*"
+    if [ -n "${TEMP_LOG}" ]; then
+        printf '%s\n' "$*" > "${TEMP_LOG}" 2>/dev/null
+    fi
+    printf '%s\n' "$*" >&2
+}
+
+mkdir -p "${PKG_VAR}" "${PKG_HOME}" 2>/dev/null
+
+# 应用自己的组 gid：agent.sock 授权给这个组，降权后的 Web 进程才能连上特权接口。
+APP_GROUP_GID="${TRIM_GID:-}"
+if [ -n "${TRIM_USERNAME:-}" ] && command -v getent >/dev/null 2>&1; then
+    _gid="$(getent group "${TRIM_USERNAME}" 2>/dev/null | cut -d: -f3)"
+    [ -n "${_gid}" ] && APP_GROUP_GID="${_gid}"
+fi
+
+check_process() {
+    local pid="$1"
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null || return 1
+    [ -r "/proc/${pid}/stat" ] || return 1
+    local state
+    state="$(awk '{print $3}' "/proc/${pid}/stat" 2>/dev/null)"
+    case "${state}" in
+        Z | X | x) return 1 ;;
+    esac
+    return 0
+}
+
+read_pid() {
+    local file="$1" pid
+    [ -r "${file}" ] || return 1
+    pid="$(head -n 1 "${file}" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "${pid}" ] && printf '%s' "${pid}"
+}
+
+find_node() {
+    local candidate
+    if [ -n "${NODE_BIN:-}" ]; then
+        if [ -x "${NODE_BIN}" ]; then
+            printf '%s' "${NODE_BIN}"; return 0
+        fi
+        fail_msg "NODE_BIN 指向的文件不存在或不可执行：${NODE_BIN}"
+        return 1
+    fi
+    for candidate in \
+        /var/apps/nodejs_v24/target/bin/node \
+        /var/apps/nodejs_v22/target/bin/node \
+        /usr/local/bin/node \
+        /usr/bin/node; do
+        [ -x "${candidate}" ] && { printf '%s' "${candidate}"; return 0; }
+    done
+    candidate="$(command -v node 2>/dev/null || true)"
+    if [ -n "${candidate}" ] && [ -x "${candidate}" ]; then
+        printf '%s' "${candidate}"; return 0
+    fi
+    return 1
+}
+
+wait_socket() {
+    local path="$1" seconds="$2" i
+    for ((i = 0; i < seconds * 5; i++)); do
+        [ -S "${path}" ] && return 0
+        sleep 0.2
+    done
+    [ -S "${path}" ]
+}
+
+kill_pid() {
+    local pid="$1" label="$2" waited=0
+    [ -n "${pid}" ] || return 0
+    check_process "${pid}" || return 0
+    log_msg "stopping ${label} (pid=${pid})"
+    kill -TERM "${pid}" 2>/dev/null || true
+    while check_process "${pid}" && [ "${waited}" -lt 100 ]; do
+        sleep 0.1
+        waited=$((waited + 1))
+    done
+    if check_process "${pid}"; then
+        log_msg "force killing ${label} (pid=${pid})"
+        kill -KILL "${pid}" 2>/dev/null || true
+        sleep 0.2
+    fi
+    return 0
+}
+
+# 按脚本路径兜底清理孤儿进程（不会匹配到脚本自身）
+find_orphan_pids() {
+    local pattern="$1"
+    command -v pgrep >/dev/null 2>&1 || return 0
+    pgrep -f -- "${pattern}" 2>/dev/null | grep -v -E "^($$|$PPID)$" || true
+}
+
+stop_all() {
+    local spid apid extra
+    spid="$(read_pid "${SERVER_PID_FILE}" || true)"
+    kill_pid "${spid}" "web server"
+    rm -f "${SERVER_PID_FILE}" "${APP_SOCKET}"
+
+    apid="$(read_pid "${AGENT_PID_FILE}" || true)"
+    kill_pid "${apid}" "agent"
+    rm -f "${AGENT_PID_FILE}" "${AGENT_SOCKET}"
+
+    for extra in $(find_orphan_pids "${SERVER_DIR}/server.js"); do
+        kill_pid "${extra}" "web server (orphan)"
+        rm -f "${APP_SOCKET}"
+    done
+    for extra in $(find_orphan_pids "${SERVER_DIR}/agent.js"); do
+        kill_pid "${extra}" "agent (orphan)"
+        rm -f "${AGENT_SOCKET}"
+    done
+    return 0
+}
+
+is_running() {
+    local spid apid
+    spid="$(read_pid "${SERVER_PID_FILE}" || true)"
+    apid="$(read_pid "${AGENT_PID_FILE}" || true)"
+    check_process "${spid}" || return 1
+    check_process "${apid}" || return 1
+    [ -S "${APP_SOCKET}" ] || return 1
+    [ -S "${AGENT_SOCKET}" ] || return 1
+    return 0
+}
+
+start_agent() {
+    rm -f "${AGENT_SOCKET}"
+    LAN_PROXY_SOCKET_GID="${APP_GROUP_GID:-}" \
+    LAN_PROXY_AGENT_SOCKET="${AGENT_SOCKET}" \
+    nohup "${NODE_BIN}" "${SERVER_DIR}/agent.js" \
+        --agent-socket "${AGENT_SOCKET}" \
+        >> "${LOG_FILE}" 2>&1 9>&- &
+    printf '%s' "$!" > "${AGENT_PID_FILE}"
+}
+
+start_server() {
+    rm -f "${APP_SOCKET}"
+    local -a args=(
+        "${SERVER_DIR}/server.js"
+        --socket "${APP_SOCKET}"
+        --agent-socket "${AGENT_SOCKET}"
+        --ui-dir "${UI_DIR}"
+        --data-dir "${PKG_VAR}"
+        --gateway-prefix "/app/${APP_NAME}"
+        --app-name "${APP_NAME}"
+        --version "${TRIM_APPVER:-2.0.0}"
+        --socket-gid "${TRIM_GID:-}"
+    )
+    if [ "$(id -u)" -eq 0 ] && [ -n "${TRIM_USERNAME:-}" ] && command -v runuser >/dev/null 2>&1; then
+        log_msg "starting web server as user ${TRIM_USERNAME}"
+        nohup runuser -u "${TRIM_USERNAME}" -- "${NODE_BIN}" "${args[@]}" >> "${LOG_FILE}" 2>&1 9>&- &
+    else
+        log_msg "starting web server as current user ($(id -un 2>/dev/null || echo unknown))"
+        nohup "${NODE_BIN}" "${args[@]}" >> "${LOG_FILE}" 2>&1 9>&- &
+    fi
+    printf '%s' "$!" > "${SERVER_PID_FILE}"
+}
+
+start_all() {
+    # 主动启动：清掉「主动停止」标记，允许看门狗在将来掉线时自动拉起
+    rm -f "${STOP_MARKER}" 2>/dev/null || true
+
+    if is_running; then
+        log_msg "already running, skip start"
+        exit 0
+    fi
+
+    stop_all
+
+    if [ ! -f "${SERVER_DIR}/server.js" ] || [ ! -f "${SERVER_DIR}/agent.js" ]; then
+        fail_msg "应用文件缺失：${SERVER_DIR}，请重新安装局域网代理。"
+        exit 1
+    fi
+
+    NODE_BIN="$(find_node || true)"
+    if [ -z "${NODE_BIN}" ]; then
+        fail_msg "未找到 Node.js 运行时，请先在应用中心安装 nodejs_v24（局域网代理的依赖应用）。"
+        exit 1
+    fi
+    log_msg "starting agent with ${NODE_BIN}"
+
+    start_agent
+    if ! wait_socket "${AGENT_SOCKET}" 30; then
+        fail_msg "特权代理进程启动失败，请查看日志 ${LOG_FILE}。"
+        stop_all
+        exit 1
+    fi
+
+    start_server
+    if ! wait_socket "${APP_SOCKET}" 30; then
+        fail_msg "Web 服务启动失败，请查看日志 ${LOG_FILE}。"
+        stop_all
+        exit 1
+    fi
+
+    log_msg "lan-proxy started (verbose=${ENABLE_VERBOSE})"
+    exit 0
+}
+
+take_lock() {
+    command -v flock >/dev/null 2>&1 || return 0
+    exec 9>"${PKG_VAR}/main.lock" 2>/dev/null || return 0
+    if ! flock -w 20 9; then
+        log_msg "another start/stop is in progress, skip $1"
+        echo "another start/stop is in progress, skip $1" >&2
+        return 1
+    fi
+    return 0
+}
+
+case "${1:-}" in
+    start)
+        take_lock start || exit 0
+        start_all
+        ;;
+    stop)
+        take_lock stop || exit 0
+        # 先写标记再停进程：中间若被 watchdog 插进来，它也只会看到「主动停止」
+        mkdir -p "${PKG_VAR}" 2>/dev/null || true
+        printf '%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" > "${STOP_MARKER}" 2>/dev/null || true
+        stop_all
+        log_msg "lan-proxy stopped"
+        exit 0
+        ;;
+    restart)
+        take_lock restart || exit 0
+        mkdir -p "${PKG_VAR}" 2>/dev/null || true
+        printf '%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" > "${STOP_MARKER}" 2>/dev/null || true
+        stop_all
+        start_all
+        ;;
+    status)
+        if is_running; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        echo "usage: $0 {start|stop|restart|status}" >&2
+        exit 1
+        ;;
+esac

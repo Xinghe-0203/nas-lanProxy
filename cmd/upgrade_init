@@ -1,0 +1,10 @@
+#!/bin/bash
+# 局域网代理 — 升级前：先停应用（单实例 + 标记主动停止）
+set -u
+
+APP_NAME="lan-proxy"
+CMD_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+"${CMD_DIR}/main" stop >/dev/null 2>&1 || true
+
+exit 0

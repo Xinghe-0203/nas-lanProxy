@@ -1,0 +1,22 @@
+#!/bin/bash
+# 局域网代理 — 卸载完成：按向导决定是否删除应用数据
+set -u
+
+APP_NAME="lan-proxy"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+
+case "${wizard_delete_data:-false}" in
+    true | True | TRUE | 1 | yes)
+        # 防止 PKG_VAR 为空或指到系统目录时误删
+        case "${PKG_VAR}" in
+            "" | "/" | "/var" | "/var/apps" | "/vol1" | "/vol2" | "/vol3")
+                printf 'refuse to remove suspicious path: %s\n' "${PKG_VAR}" >&2
+                ;;
+            *)
+                rm -rf "${PKG_VAR}" 2>/dev/null || true
+                ;;
+        esac
+        ;;
+esac
+
+exit 0

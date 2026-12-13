@@ -1,0 +1,58 @@
+#!/bin/bash
+# 局域网代理 — 安装完成：合并向导里的 DDNS 域名，然后启动服务
+#
+# 注意：这里**只能**合并 DDNS 域名，绝不能整体覆盖 settings.json。
+# 安装向导是「重装 / 升级后重新填一遍」的场景，而用户已经调好的端口、
+# 身份、路由、白名单、中转配置都在 settings.json 里，覆盖会直接让手机失联。
+set -u
+
+APP_NAME="lan-proxy"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+CMD_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+mkdir -p "${PKG_VAR}" 2>/dev/null || true
+
+{
+    printf 'ENABLE_VERBOSE=%s\n' "${wizard_enable_verbose:-false}"
+    printf 'DDNS_DOMAIN=%s\n' "${wizard_ddns_domain:-}"
+} > "${PKG_VAR}/settings.env"
+
+DOMAIN="${wizard_ddns_domain:-}"
+SETTINGS="${PKG_VAR}/settings.json"
+if [ -n "${DOMAIN}" ]; then
+    SAFE_DOMAIN="$(printf '%s' "${DOMAIN}" | tr -cd 'A-Za-z0-9.-')"
+    if [ -n "${SAFE_DOMAIN}" ]; then
+        NODE_BIN=""
+        for candidate in \
+            /var/apps/nodejs_v24/target/bin/node \
+            /var/apps/nodejs_v22/target/bin/node \
+            /usr/local/bin/node \
+            /usr/bin/node; do
+            [ -x "${candidate}" ] && { NODE_BIN="${candidate}"; break; }
+        done
+        if [ -z "${NODE_BIN}" ]; then
+            NODE_BIN="$(command -v node 2>/dev/null || true)"
+        fi
+
+        if [ -n "${NODE_BIN}" ] && [ -x "${NODE_BIN}" ]; then
+            "${NODE_BIN}" -e '
+const fs = require("fs");
+const [file, domain] = process.argv.slice(1);
+let settings = {};
+try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) settings = parsed;
+} catch {
+    try { if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.broken-${Date.now()}`); } catch {}
+}
+settings.ddns = Object.assign({}, settings.ddns || {}, { domain });
+fs.writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
+' "${SETTINGS}" "${SAFE_DOMAIN}" >/dev/null 2>&1 || true
+        fi
+        chmod 600 "${SETTINGS}" 2>/dev/null || true
+    fi
+fi
+
+"${CMD_DIR}/main" start >/dev/null 2>&1 || true
+
+exit 0

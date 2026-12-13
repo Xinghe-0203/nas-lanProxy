@@ -1,0 +1,11 @@
+[
+  {
+    "stepTitle": "安装 局域网代理",
+    "items": [
+      { "type": "tips", "helpText": "本应用会自带 xray 与 frpc 内核，不依赖 NAS 上任何已安装的代理软件。只需要应用中心里的 nodejs_v24 依赖（会自动安装）。" },
+      { "type": "tips", "helpText": "安装完成后请先在「总览」页点一次「检查/修复」，确认内核已就位；然后到「代理服务」页点「保存并应用」。" },
+      { "type": "text", "field": "wizard_ddns_domain", "label": "DDNS 域名（可留空）", "initValue": "", "placeholder": "home.example.com", "helpText": "用于生成客户端分享链接。留空时可用本机 IPv6 字面地址分享，之后也能在页面里补填。" },
+      { "type": "switch", "field": "wizard_enable_verbose", "label": "详细运行日志", "initValue": "false" }
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+#!/bin/bash
+# 局域网代理 — 升级完成：清理旧 socket / pid，然后重新启动
+set -u
+
+APP_NAME="lan-proxy"
+PKG_DEST="${TRIM_APPDEST:-/var/apps/${APP_NAME}/target}"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+CMD_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+rm -f "${PKG_DEST}/app.sock" "${PKG_VAR}/agent.sock" 2>/dev/null || true
+rm -f "${PKG_VAR}/server.pid" "${PKG_VAR}/agent.pid" 2>/dev/null || true
+
+# 升级包里换过内核：这里只补可执行位；真正内容比对在 agent 启动时按 sha256 做
+if [ -d "${PKG_DEST}/cores" ]; then
+    find "${PKG_DEST}/cores" -type f -exec chmod 755 {} + 2>/dev/null || true
+fi
+
+"${CMD_DIR}/main" start >/dev/null 2>&1 || true
+
+exit 0

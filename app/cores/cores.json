@@ -1,0 +1,32 @@
+{
+    "xray": {
+        "version": "26.11.9",
+        "source": "https://github.com/XTLS/Xray-core/releases/tag/v26.11.9",
+        "license": "Mozilla Public License 2.0",
+        "files": {
+            "linux-amd64": {
+                "path": "linux-amd64/xray",
+                "sha256": "e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d"
+            },
+            "linux-arm64": {
+                "path": "linux-arm64/xray",
+                "sha256": "c2d1e66a130556d32089adcf38202fcb6f9027e41fb456cc2cda9a5fabdc093a"
+            }
+        }
+    },
+    "frpc": {
+        "version": "0.72.1",
+        "source": "https://github.com/fatedier/frp/releases/tag/v0.72.1",
+        "license": "Apache License 2.0",
+        "files": {
+            "linux-amd64": {
+                "path": "linux-amd64/frpc",
+                "sha256": "ff9b49e525437cd048a449eeb05cceef0e0242048772ce264d96aa71c7049542"
+            },
+            "linux-arm64": {
+                "path": "linux-arm64/frpc",
+                "sha256": "2c191a30884ff935a076814e2948b5684d33cdcf0f5d8f5d826b6468c24adb35"
+            }
+        }
+    }
+}

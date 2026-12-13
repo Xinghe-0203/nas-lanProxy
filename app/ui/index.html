@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>局域网代理</title>
+<link rel="icon" href="__FN_BASE_RAW__images/icon_64.png">
+<link rel="stylesheet" href="__FN_BASE_RAW__css/style.css">
+</head>
+<body>
+<div class="shell" id="shell">
+  <aside class="side" id="side">
+    <div class="brand">
+      <img class="brand-mark" src="__FN_BASE_RAW__images/icon_64.png" alt="">
+      <div class="brand-text">
+        <strong>局域网代理</strong>
+        <span>远程接入管理台</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="主导航">
+      <button class="nav-item is-active" data-view="overview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h7V4H4v9Zm0 7h7v-5H4v5Zm9 0h7v-9h-7v9Zm0-11h7V4h-7v5Z"/></svg>
+        <span>总览</span>
+      </button>
+      <button class="nav-item" data-view="service">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6.5v5c0 4.8 3.4 9 8 10 4.6-1 8-5.2 8-10v-5L12 3Zm0 4.5a3 3 0 0 1 3 3v3.2l-1.6 1.5h-2.8L9 13.7v-3.2a3 3 0 0 1 3-3Z"/></svg>
+        <span>代理服务</span>
+      </button>
+      <button class="nav-item" data-view="network">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm6.9 8h-3.1a13 13 0 0 0-1.2-5 7 7 0 0 1 4.3 5ZM12 5.2c.8 1.2 1.5 3.1 1.7 5.8h-3.4c.2-2.7.9-4.6 1.7-5.8ZM5.1 13h3.1c.2 2 .6 3.7 1.2 5a7 7 0 0 1-4.3-5Zm3.1-2H5.1a7 7 0 0 1 4.3-5 13 13 0 0 0-1.2 5ZM12 18.8c-.8-1.2-1.5-3.1-1.7-5.8h3.4c-.2 2.7-.9 4.6-1.7 5.8Zm2.6-.8a13 13 0 0 0 1.2-5h3.1a7 7 0 0 1-4.3 5Z"/></svg>
+        <span>网络与路由</span>
+      </button>
+      <button class="nav-item" data-view="relay">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4a3 3 0 0 0-3 3v3h2V7c0-.6.4-1 1-1h3V4H7Zm10 0h-3v2h3c.6 0 1 .4 1 1v3h2V7a3 3 0 0 0-3-3ZM6 14H4v3a3 3 0 0 0 3 3h3v-2H7c-.6 0-1-.4-1-1v-3Zm14 0h-2v3c0 .6-.4 1-1 1h-3v2h3a3 3 0 0 0 3-3v-3Zm-9-3h2v2h-2v-2Z"/></svg>
+        <span>FRP 中转</span>
+      </button>
+      <button class="nav-item" data-view="client">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm0 2v16h8V4H8Zm2 13h4v1.5h-4V17Z"/></svg>
+        <span>客户端</span>
+      </button>
+      <button class="nav-item" data-view="logs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l5 5v13H6V3Zm8 1.5V9h4.5L14 4.5ZM8 12h8v1.6H8V12Zm0 3.4h8V17H8v-1.6Zm0-6.8h4v1.5H8V8.6Z"/></svg>
+        <span>日志</span>
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="conn" id="conn">
+        <span class="dot" id="conn-dot"></span>
+        <span id="conn-text">连接中</span>
+      </div>
+      <div class="who" id="who"></div>
+      <div class="ver">v<span id="ver">—</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="btn-menu" aria-label="打开导航">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h16v2H4v-2Z"/></svg>
+      </button>
+      <div class="page-title">
+        <h1 id="page-title">总览</h1>
+        <p id="page-sub">服务状态与接入方式</p>
+      </div>
+      <div class="top-actions">
+        <span class="pill" id="sim-badge" hidden>模拟模式</span>
+        <button class="btn ghost sm" id="btn-refresh">刷新</button>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="banner" id="banner" hidden>
+        <div class="banner-text">
+          <strong id="banner-title">需要处理</strong>
+          <ul id="banner-list"></ul>
+        </div>
+        <div class="banner-actions">
+          <button class="btn sm" data-action="reconcile" id="banner-fix">立即修复</button>
+          <button class="banner-close" id="banner-close" title="忽略这条提醒" aria-label="忽略">×</button>
+        </div>
+      </div>
+
+      <!-- 总览 -->
+      <section class="view is-active" id="view-overview">
+        <div class="tiles">
+          <article class="tile" id="tile-proxy">
+            <div class="tile-head">
+              <span>代理服务</span>
+              <span class="state" data-field="proxy-state">—</span>
+            </div>
+            <div class="tile-value" data-field="proxy-port">—</div>
+            <div class="tile-foot">
+              <span>VLESS + REALITY</span>
+              <span class="tile-meta" data-field="proxy-core"></span>
+            </div>
+          </article>
+          <article class="tile" id="tile-route">
+            <div class="tile-head">
+              <span>策略路由</span>
+              <span class="state" data-field="route-state">—</span>
+            </div>
+            <div class="tile-value" data-field="route-gateway">—</div>
+            <div class="tile-foot">
+              <span>仅代理流量改道</span>
+              <span class="tile-meta" data-field="route-table"></span>
+            </div>
+          </article>
+          <article class="tile" id="tile-guard">
+            <div class="tile-head">
+              <span>IPv6 白名单</span>
+              <span class="state" data-field="guard-state">—</span>
+            </div>
+            <div class="tile-value" data-field="guard-ports">—</div>
+            <div class="tile-foot">
+              <span>公网入站防护</span>
+              <span class="tile-meta" data-field="guard-meta"></span>
+            </div>
+          </article>
+          <article class="tile" id="tile-frp">
+            <div class="tile-head">
+              <span>FRP 中转</span>
+              <span class="state" data-field="frp-state">—</span>
+            </div>
+            <div class="tile-value" data-field="frp-addr">—</div>
+            <div class="tile-foot">
+              <span>备用接入通道</span>
+              <span class="tile-meta" data-field="frp-meta"></span>
+            </div>
+          </article>
+        </div>
+
+        <div class="cols">
+          <section class="card">
+            <div class="card-head">
+              <h2>接入信息</h2>
+              <span class="hint-inline" id="access-hint"></span>
+            </div>
+            <dl class="kv" id="access-info"></dl>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>内核</h2>
+              <button class="btn ghost sm" id="btn-cores">检查/修复</button>
+            </div>
+            <dl class="kv" id="core-info"></dl>
+            <p class="note">内核随应用安装包分发，不会使用 NAS 上其它软件（如 3x-ui）的 xray。</p>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>端到端自检</h2>
+            <button class="btn" id="btn-selftest">开始自检</button>
+          </div>
+          <p class="note">用本机内核作为客户端，经 VLESS + REALITY 回连服务端，再访问局域网与公网，验证整条链路。</p>
+          <div class="checks" id="selftest"></div>
+        </section>
+
+        <section class="card" id="diagnose-card">
+          <div class="card-head">
+            <h2>连不上？逐项排查</h2>
+            <button class="btn ghost sm" id="btn-diagnose">运行诊断</button>
+          </div>
+          <p class="note">只读检查：内核、端口监听、IPv6 与 DDNS、飞牛防火墙、策略路由、服务状态。每一条都会说明「哪里不对」和「怎么改」。</p>
+          <div class="steps" id="diagnose-result"></div>
+        </section>
+
+        <section class="card" id="legacy-card" hidden>
+          <div class="card-head"><h2>旧的手工部署</h2></div>
+          <div id="legacy-body"></div>
+        </section>
+      </section>
+
+      <!-- 代理服务 -->
+      <section class="view" id="view-service">
+        <div class="cols">
+          <section class="card">
+            <div class="card-head"><h2>代理身份</h2><span class="tag">VLESS + REALITY</span></div>
+            <div class="form">
+              <div class="field">
+                <label>节点 UUID</label>
+                <input id="vless-uuid" class="mono" spellcheck="false" autocomplete="off">
+              </div>
+              <div class="field">
+                <label>REALITY 公钥</label>
+                <input id="reality-public" class="mono" spellcheck="false" readonly>
+              </div>
+              <div class="field">
+                <label>REALITY shortId</label>
+                <input id="reality-shortid" class="mono" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>伪装站点（dest）</label>
+                <select id="reality-dest"></select>
+              </div>
+              <div class="field">
+                <label>客户端指纹</label>
+                <select id="reality-fp">
+                  <option value="chrome">chrome</option>
+                  <option value="firefox">firefox</option>
+                  <option value="safari">safari</option>
+                  <option value="ios">ios</option>
+                  <option value="android">android</option>
+                  <option value="edge">edge</option>
+                  <option value="random">random</option>
+                </select>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn ghost" id="btn-regen-identity">重新生成身份</button>
+            </div>
+            <p class="note">重新生成后，手机上的旧节点会立即失效，需要重新扫码。</p>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2>监听</h2></div>
+            <div class="form">
+              <label class="switch-row">
+                <span>启用代理服务</span>
+                <input type="checkbox" id="vless-enabled" class="switch">
+              </label>
+              <div class="field">
+                <label>公网端口（IPv6 双栈）</label>
+                <input type="number" id="vless-port" min="1" max="65535">
+              </div>
+              <label class="switch-row">
+                <span>额外监听 IPv4</span>
+                <input type="checkbox" id="vless-ipv4" class="switch">
+              </label>
+              <div class="field" id="row-ipv4-port">
+                <label>IPv4 端口</label>
+                <input type="number" id="vless-ipv4-port" min="1" max="65535">
+              </div>
+              <label class="switch-row">
+                <span>转发 UDP（DNS / QUIC）</span>
+                <input type="checkbox" id="vless-udp" class="switch">
+              </label>
+            </div>
+            <div class="actions">
+              <button class="btn" data-save="service">保存并应用</button>
+              <button class="btn ghost" id="btn-restart-proxy">重启</button>
+              <button class="btn ghost" id="btn-stop-proxy">停止</button>
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Shadowsocks 兼容通道</h2>
+            <span class="tag">兼容老客户端</span>
+          </div>
+          <p class="note">
+            给不支持 REALITY 的客户端（Clash 原版、部分路由器插件、老版 v2rayN）留一条路。
+            它与 VLESS 同时监听，互不影响；两个端口必须不同。
+          </p>
+          <div class="form">
+            <label class="switch-row">
+              <span>启用 Shadowsocks</span>
+              <input type="checkbox" id="ss-enabled" class="switch">
+            </label>
+            <div class="grid-2">
+              <div class="field">
+                <label>Shadowsocks 端口</label>
+                <input type="number" id="ss-port" min="1" max="65535">
+              </div>
+              <div class="field">
+                <label>加密方式</label>
+                <select id="ss-method">
+                  <option value="chacha20-ietf-poly1305">chacha20-ietf-poly1305</option>
+                  <option value="aes-256-gcm">aes-256-gcm</option>
+                  <option value="aes-128-gcm">aes-128-gcm</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>密码</label>
+              <span class="row-control">
+                <input id="ss-password" class="mono" spellcheck="false" autocomplete="off">
+                <button class="btn ghost" id="btn-regen-ss">随机生成</button>
+              </span>
+            </div>
+            <label class="switch-row">
+              <span>额外监听 IPv4</span>
+              <input type="checkbox" id="ss-ipv4" class="switch">
+            </label>
+            <div class="field" id="row-ss-ipv4-port">
+              <label>IPv4 端口</label>
+              <input type="number" id="ss-ipv4-port" min="1" max="65535">
+            </div>
+            <label class="switch-row">
+              <span>转发 UDP</span>
+              <input type="checkbox" id="ss-udp" class="switch">
+            </label>
+          </div>
+          <p class="note">Shadowsocks 已被 Xray 标记为 deprecated（无前向保密）。它只是兼容备选，主力仍是 VLESS + REALITY。</p>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>应用结果</h2></div>
+          <div class="steps" id="apply-log"></div>
+        </section>
+      </section>
+
+      <!-- 网络与路由 -->
+      <section class="view" id="view-network">
+        <section class="card">
+          <div class="card-head"><h2>代理专用出口网关</h2><span class="tag">可选</span></div>
+          <p class="note">只改变代理流量的出口，NAS 自身流量与默认网关保持不变。适用于旁路由 / OpenWrt 网关。</p>
+          <div class="form">
+            <label class="switch-row">
+              <span>启用策略路由</span>
+              <input type="checkbox" id="route-enabled" class="switch">
+            </label>
+            <div class="field">
+              <label>出口网关</label>
+              <input id="route-gateway" class="mono" placeholder="192.168.1.2（旁路由地址）">
+            </div>
+            <div class="grid-3">
+              <div class="field"><label>fwmark</label><input type="number" id="route-mark" min="1" max="4294967295"></div>
+              <div class="field"><label>路由表</label><input type="number" id="route-table" min="2" max="2147483647"></div>
+              <div class="field"><label>优先级</label><input type="number" id="route-priority" min="1" max="32765"></div>
+            </div>
+          </div>
+          <div class="actions"><button class="btn" data-save="route">保存并应用</button></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>IPv6 入站白名单</h2><span class="tag">nftables</span></div>
+          <p class="note">启用后，除下列端口外，公网 IPv6 入站一律丢弃。已建立的连接、回环与 ICMPv6 不受影响。代理端口始终放行。</p>
+          <div class="form">
+            <label class="switch-row">
+              <span>启用白名单</span>
+              <input type="checkbox" id="guard-enabled" class="switch">
+            </label>
+            <div class="grid-2">
+              <div class="field"><label>放行 TCP 端口</label><input id="guard-tcp" class="mono" placeholder="8443, 5666, 5667"></div>
+              <div class="field"><label>放行 UDP 端口</label><input id="guard-udp" class="mono" placeholder="8443"></div>
+            </div>
+          </div>
+          <div class="actions"><button class="btn" data-save="guard">保存并应用</button></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>实时路由</h2><button class="btn ghost sm" id="btn-refresh-route">刷新</button></div>
+          <pre class="code" id="route-dump">—</pre>
+        </section>
+      </section>
+
+      <!-- FRP -->
+      <section class="view" id="view-relay">
+        <section class="card">
+          <div class="card-head"><h2>FRP 中转</h2><span class="tag">备用通道</span></div>
+          <p class="note">当 IPv6 入站不可用时，用一台自己控制的服务器把连接送回家里。转发的是代理端口整条 TCP 流。</p>
+          <div class="form">
+            <label class="switch-row">
+              <span>启用中转</span>
+              <input type="checkbox" id="frp-enabled" class="switch">
+            </label>
+            <div class="field">
+              <label>转发哪个协议</label>
+              <select id="frp-protocol">
+                <option value="vless">VLESS + REALITY（推荐）</option>
+                <option value="ss">Shadowsocks</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>中转服务器地址</label><input id="frp-addr" class="mono" placeholder="203.0.113.10"></div>
+              <div class="field"><label>服务端端口</label><input type="number" id="frp-server-port" min="1" max="65535"></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>远程端口</label><input type="number" id="frp-remote-port" min="1" max="65535"></div>
+              <div class="field"><label>认证 token</label><input id="frp-token" class="mono" type="password" autocomplete="off"></div>
+            </div>
+            <div class="field"><label>用户标识（可选）</label><input id="frp-user" class="mono"></div>
+            <div class="switch-grid">
+              <label class="switch-row"><span>TLS</span><input type="checkbox" id="frp-tls" class="switch"></label>
+              <label class="switch-row"><span>加密</span><input type="checkbox" id="frp-encryption" class="switch"></label>
+              <label class="switch-row"><span>压缩</span><input type="checkbox" id="frp-compression" class="switch"></label>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" data-save="frp">保存并应用</button>
+            <button class="btn ghost" id="btn-restart-frp">重启</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- 客户端 -->
+      <section class="view" id="view-client">
+        <div class="cols">
+          <section class="card">
+            <div class="card-head"><h2>分享设置</h2><button class="btn ghost sm" id="btn-refresh-client">刷新</button></div>
+            <div class="form">
+              <div class="field"><label>节点名称</label><input id="client-name"></div>
+              <div class="field"><label>DDNS 域名</label><input id="ddns-domain" class="mono" placeholder="home.example.com"></div>
+              <div class="field"><label>连接地址（留空则跟随 DDNS）</label><input id="client-host" class="mono" placeholder="留空 = 跟随 DDNS"></div>
+              <label class="switch-row"><span>同时提供字面 IP 链接</span><input type="checkbox" id="client-literal" class="switch"></label>
+            </div>
+            <div class="actions"><button class="btn ghost" id="btn-save-client">保存偏好</button></div>
+            <p class="note" id="client-warning" hidden></p>
+          </section>
+          <section class="card qr-card">
+            <div class="card-head">
+              <h2>扫码导入</h2>
+              <div class="seg" id="qr-switch">
+                <button class="seg-item is-active" data-proto="vless">VLESS</button>
+                <button class="seg-item" data-proto="ss">Shadowsocks</button>
+              </div>
+            </div>
+            <div class="qr" id="qr-box"></div>
+            <p class="note center" id="qr-hint">用 FlClash / v2rayN / sing-box 等支持 REALITY 的客户端扫码。</p>
+          </section>
+        </div>
+
+        <section class="card" id="proto-vless">
+          <div class="card-head"><h2>VLESS + REALITY</h2><span class="tag">推荐</span></div>
+          <div class="card-head sub-head"><h2>vless:// 链接</h2><button class="btn ghost sm" data-copy="#vless-link">复制</button></div>
+          <textarea id="vless-link" class="mono code-box" rows="3" readonly></textarea>
+          <div class="card-head sub-head"><h2>字面 IP 链接</h2><button class="btn ghost sm" data-copy="#vless-literal">复制</button></div>
+          <textarea id="vless-literal" class="mono code-box" rows="2" readonly></textarea>
+          <div class="card-head sub-head"><h2>Mihomo 节点片段</h2><button class="btn ghost sm" data-copy="#clash-yaml">复制</button></div>
+          <textarea id="clash-yaml" class="mono code-box" rows="12" readonly></textarea>
+          <div class="card-head sub-head"><h2>FlClash 覆写脚本</h2><button class="btn ghost sm" data-copy="#flclash-js">复制</button></div>
+          <textarea id="flclash-js" class="mono code-box" rows="12" readonly></textarea>
+        </section>
+
+        <section class="card" id="proto-ss" hidden>
+          <div class="card-head"><h2>Shadowsocks</h2><span class="tag">兼容客户端</span></div>
+          <div class="card-head sub-head"><h2>ss:// 链接</h2><button class="btn ghost sm" data-copy="#ss-link">复制</button></div>
+          <textarea id="ss-link" class="mono code-box" rows="3" readonly></textarea>
+          <div class="card-head sub-head"><h2>字面 IP 链接</h2><button class="btn ghost sm" data-copy="#ss-literal">复制</button></div>
+          <textarea id="ss-literal" class="mono code-box" rows="2" readonly></textarea>
+          <div class="card-head sub-head"><h2>传统 base64 链接（老客户端）</h2><button class="btn ghost sm" data-copy="#ss-legacy">复制</button></div>
+          <textarea id="ss-legacy" class="mono code-box" rows="2" readonly></textarea>
+          <div class="card-head sub-head"><h2>Mihomo 节点片段</h2><button class="btn ghost sm" data-copy="#ss-yaml">复制</button></div>
+          <textarea id="ss-yaml" class="mono code-box" rows="10" readonly></textarea>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>最近的访问记录</h2>
+            <button class="btn ghost sm" id="btn-accesslog">刷新</button>
+          </div>
+          <p class="note">手机点「连接」后这里应该出现一行。如果一直是空的，说明请求根本没到 NAS（手机没开 IPv6 / 地址或端口不对 / 防火墙拦了）。</p>
+          <pre class="code" id="accesslog-box">—</pre>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>怎么选协议</h2></div>
+          <ol class="steps-list">
+            <li><b>VLESS + REALITY</b>：首选。FlClash / Mihomo / sing-box / v2rayN 新版都支持，伪装最好、抗封锁最强。</li>
+            <li><b>Shadowsocks</b>：客户端不支持 REALITY 时用（Clash 原版、老插件、部分路由器固件）。加密强度弱于 REALITY。</li>
+            <li>两种协议可以同时开启，互不影响，端口必须不同。</li>
+            <li>无论用哪个，客户端都要允许 IPv6；或者改用 IPv4 备用入口 + 路由器端口映射。</li>
+          </ol>
+        </section>
+      </section>
+
+      <!-- 日志 -->
+      <section class="view" id="view-logs">
+        <section class="card">
+          <div class="card-head">
+            <h2>服务日志</h2>
+            <div class="inline-form">
+              <select id="log-unit">
+                <option value="__app__">应用日志（自愈 / 错误）</option>
+                <option value="lanproxy-xray.service">代理服务</option>
+                <option value="lanproxy-frpc.service">FRP 中转</option>
+                <option value="lanproxy-route.service">策略路由</option>
+                <option value="lanproxy-guard.service">IPv6 白名单</option>
+                <option value="lanproxy-watchdog.service">自愈定时器</option>
+              </select>
+              <input type="number" id="log-lines" class="narrow" value="150" min="10" max="1000">
+              <button class="btn ghost sm" id="btn-read-logs">读取</button>
+            </div>
+          </div>
+          <pre class="code" id="log-box">—</pre>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>维护</h2></div>
+          <div class="actions">
+            <button class="btn ghost" id="btn-cleanup">清理旧手工部署</button>
+          </div>
+          <p class="note">若曾用脚本手工部署过代理（/opt/home-lan-proxy、home-lan-* 服务），这里可以停用它们，避免抢占同一端口。只会动这些旧单元，不影响其它应用。</p>
+        </section>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<div class="scrim only-mobile" id="scrim" hidden></div>
+
+<script>
+  var BASE = __FN_BASE__;
+  var IS_ADMIN = __FN_ISADMIN__;
+  var USERNAME = __FN_USERNAME__;
+  var APP_VERSION = __FN_VERSION__;
+  var APP_NAME = __FN_APPNAME__;
+</script>
+<script src="__FN_BASE_RAW__js/app.js"></script>
+</body>
+</html>

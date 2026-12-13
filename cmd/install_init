@@ -1,0 +1,19 @@
+#!/bin/bash
+# 局域网代理 — 安装前：建目录、清理上次残留的 socket / pid
+set -u
+
+APP_NAME="lan-proxy"
+PKG_DEST="${TRIM_APPDEST:-/var/apps/${APP_NAME}/target}"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+PKG_HOME="${TRIM_PKGHOME:-/var/apps/${APP_NAME}/home}"
+
+mkdir -p "${PKG_VAR}" "${PKG_HOME}" "${PKG_VAR}/run" 2>/dev/null || true
+rm -f "${PKG_DEST}/app.sock" "${PKG_VAR}/agent.sock" 2>/dev/null || true
+rm -f "${PKG_VAR}/server.pid" "${PKG_VAR}/agent.pid" 2>/dev/null || true
+
+# 内核需要可执行位：安装包可能被解成 644（取决于打包/解包工具）
+if [ -d "${PKG_DEST}/cores" ]; then
+    find "${PKG_DEST}/cores" -type f -exec chmod 755 {} + 2>/dev/null || true
+fi
+
+exit 0

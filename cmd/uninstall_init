@@ -1,0 +1,25 @@
+#!/bin/bash
+# 局域网代理 — 卸载前：先停应用，再清掉本应用创建的 systemd 单元
+#
+# 只删 lanproxy-*：手工部署的 home-lan-* 是用户自己的东西，不在卸载时处理。
+set -u
+
+APP_NAME="lan-proxy"
+CMD_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+"${CMD_DIR}/main" stop >/dev/null 2>&1 || true
+
+if command -v systemctl >/dev/null 2>&1; then
+    for unit in lanproxy-xray.service lanproxy-route.service lanproxy-guard.service lanproxy-frpc.service lanproxy-watchdog.timer lanproxy-watchdog.service; do
+        systemctl disable --now "${unit}" >/dev/null 2>&1 || true
+        rm -f "/etc/systemd/system/${unit}" 2>/dev/null || true
+    done
+    systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+
+# 兜底：策略路由与白名单如果是「已停用」状态，脚本文件仍在，跑一次 remove 清残留
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+[ -x "${PKG_VAR}/run/apply-route.sh" ] && bash "${PKG_VAR}/run/apply-route.sh" remove >/dev/null 2>&1 || true
+[ -x "${PKG_VAR}/run/apply-guard.sh" ] && bash "${PKG_VAR}/run/apply-guard.sh" remove >/dev/null 2>&1 || true
+
+exit 0

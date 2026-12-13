@@ -1,0 +1,7 @@
+{
+    "defaults": {
+        "run-as": "root"
+    },
+    "username": "lan-proxy",
+    "groupname": "lan-proxy"
+}

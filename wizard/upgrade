@@ -1,0 +1,10 @@
+[
+  {
+    "stepTitle": "升级 局域网代理",
+    "items": [
+      { "type": "tips", "helpText": "升级会停掉再启动应用，代理服务中断几秒。配置（端口、身份、路由、白名单、中转）全部保留，手机会自动重连。" },
+      { "type": "tips", "helpText": "如果新版本换了内核，应用启动时会按 sha256 自动覆盖，不需要手工处理。" },
+      { "type": "switch", "field": "wizard_enable_verbose", "label": "详细运行日志", "initValue": "false" }
+    ]
+  }
+]

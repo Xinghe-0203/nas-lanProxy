@@ -1,0 +1,27 @@
+# 构建产物与本地工具
+dist/
+*.fpk
+app.tgz
+tools/fnpack
+fnpack
+
+# 本地开发数据
+.devdata/
+*.log
+
+# fnpack 在无 HOME 环境下的临时配置目录（build.sh 自动创建）
+.fnpack-home/
+.fnpack-config/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+node_modules/
+
+# 重构前的旧布局（本机归档，不进版本库）
+.archive/
+
+# 本机运行残留（含 root 属主文件，无法删除时移到此处并忽略）
+.trash/
